@@ -1,8 +1,20 @@
 use iced::widget::{button, column, container, row, text, text_input};
-use iced::{Alignment, Application, Command, Element, Settings, Theme};
+
+#[derive(Default)]
+struct State {
+    error: Option<String>,
+    screen: Screen,
+    input: String,
+}
+
+impl<S> iced::application::Title<S> for State {
+    fn title(&self, _state: &S) -> String {
+        return "Simple Nostr Signer".to_string();
+    }
+}
 
 pub fn main() -> iced::Result {
-    App::run(Settings::default())
+    iced::run(State::default(), update, view)
 }
 
 #[derive(Debug, Clone)]
@@ -11,98 +23,78 @@ enum Message {
     Submit,
 }
 
-#[derive(Default)]
-struct App {
-    screen: Screen,
-    input: String,
+fn update(state: &mut State, message: Message) -> iced::Task<Message> {
+    match message {
+        Message::InputChanged(value) => {
+            state.input = value;
+            iced::Task::none()
+        }
+        Message::Submit => match state.input.parse::<ritual::keys::SecretKey>() {
+            Ok(sk) => {
+                state.screen = Screen::MainKey(sk);
+                state.error = None;
+                iced::Task::none()
+            }
+            Err(err) => {
+                state.error = Some(err.to_string());
+                iced::Task::none()
+            }
+        },
+    }
 }
 
 #[derive(Default)]
 enum Screen {
     #[default]
-    First,
-    Second(String),
+    InputSecretKey,
+    MainKey(ritual::SecretKey),
 }
 
-impl Application for App {
-    type Message = Message;
-    type Theme = Theme;
-    type Executor = iced::executor::Default;
-    type Flags = ();
+fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
+    match &state.screen {
+        Screen::InputSecretKey => {
+            let input = text_input("Enter your nsec", &state.input).on_input(Message::InputChanged);
+            let button = button("Save").on_press(Message::Submit);
+            let error = state
+                .error
+                .as_ref()
+                .map(|err| text(err))
+                .unwrap_or(text("".to_string()));
 
-    fn new(_flags: ()) -> (App, Command<Message>) {
-        (App::default(), Command::none())
-    }
+            let content = column![input, button, error]
+                .spacing(20)
+                .align_x(iced::Alignment::Center);
 
-    fn title(&self) -> String {
-        String::from("Simple Iced App")
-    }
-
-    fn update(&mut self, message: Message) -> Command<Message> {
-        match message {
-            Message::InputChanged(value) => {
-                self.input = value;
-                Command::none()
-            }
-            Message::Submit => {
-                self.screen = Screen::Second(self.input.clone());
-                Command::none()
-            }
+            container(content)
+                .center_x(iced::Length::Fill)
+                .center_y(iced::Length::Fill)
+                .into()
         }
-    }
+        Screen::MainKey(sk) => {
+            let npub = sk.pubkey().to_npub();
 
-    fn view<'x>(&'x self) -> Element<'x, Message> {
-        match &self.screen {
-            Screen::First => {
-                let input =
-                    text_input("Enter your name", &self.input).on_input(Message::InputChanged);
+            let display_text = text(format!("Hello, {}!", npub));
+            let other_text = text("welcome to the second screen");
 
-                let button = button("Submit").on_press(Message::Submit);
+            let left_column = column![display_text, other_text]
+                .spacing(10)
+                .align_x(iced::Alignment::Start);
 
-                let content = column![input, button]
-                    .spacing(20)
-                    .align_items(Alignment::Center);
+            let avatar = container(text("avatar")).center_x(100).center_y(100);
+            let name_text = text(npub);
 
-                container(content)
-                    .width(iced::Length::Fill)
-                    .height(iced::Length::Fill)
-                    .center_x()
-                    .center_y()
-                    .into()
-            }
-            Screen::Second(name) => {
-                let display_text = text(format!("Hello, {}!", name));
-                let other_text = text("Welcome to the second screen.");
+            let right_column = column![avatar, name_text]
+                .spacing(10)
+                .align_x(iced::Alignment::Start);
 
-                let left_column = column![display_text, other_text]
-                    .spacing(10)
-                    .align_items(Alignment::Start);
+            let content = row![left_column, right_column]
+                .spacing(20)
+                .align_y(iced::Alignment::Start);
 
-                let avatar = container(text("Avatar"))
-                    .width(100)
-                    .height(100)
-                    .center_x()
-                    .center_y()
-                    .style(iced::theme::Container::Box);
-
-                let name_text = text(name.clone());
-
-                let right_column = column![avatar, name_text]
-                    .spacing(10)
-                    .align_items(Alignment::Center);
-
-                let content = row![left_column, right_column]
-                    .spacing(20)
-                    .align_items(Alignment::Center);
-
-                container(content)
-                    .width(iced::Length::Fill)
-                    .height(iced::Length::Fill)
-                    .center_x()
-                    .center_y()
-                    .into()
-            }
+            container(content)
+                .center_x(iced::Length::Fill)
+                .center_y(iced::Length::Fill)
+                .into()
         }
     }
 }
-
