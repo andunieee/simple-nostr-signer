@@ -1,4 +1,4 @@
-use iced::widget::{button, column, container, row, text, text_input};
+use iced::widget::{MouseArea, button, column, container, row, text, text_input};
 
 #[derive(Default)]
 struct State {
@@ -21,6 +21,8 @@ pub fn main() -> iced::Result {
 enum Message {
     InputChanged(String),
     Submit,
+    PrimaryPasted(Option<String>),
+    PastePrimaryTrigger,
 }
 
 fn update(state: &mut State, message: Message) -> iced::Task<Message> {
@@ -40,6 +42,13 @@ fn update(state: &mut State, message: Message) -> iced::Task<Message> {
                 iced::Task::none()
             }
         },
+        Message::PrimaryPasted(content) => {
+            if let Some(content) = content {
+                state.input.push_str(&content);
+            }
+            iced::Task::none()
+        }
+        Message::PastePrimaryTrigger => iced::clipboard::read_primary().map(Message::PrimaryPasted),
     }
 }
 
@@ -53,7 +62,13 @@ enum Screen {
 fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
     match &state.screen {
         Screen::InputSecretKey => {
-            let input = text_input("Enter your nsec", &state.input).on_input(Message::InputChanged);
+            let key_input = MouseArea::new(
+                text_input("nsec1...", &state.input)
+                    .on_input(Message::InputChanged)
+                    .on_submit(Message::Submit),
+            )
+            .on_middle_press(Message::PastePrimaryTrigger);
+
             let button = button("Save").on_press(Message::Submit);
             let error = state
                 .error
@@ -61,9 +76,15 @@ fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
                 .map(|err| text(err))
                 .unwrap_or(text("".to_string()));
 
-            let content = column![input, button, error]
-                .spacing(20)
-                .align_x(iced::Alignment::Center);
+            let content = column![
+                row![text("Paste your secret key: "), key_input, button]
+                    .spacing(10)
+                    .align_y(iced::Alignment::Center)
+                    .padding(20),
+                error
+            ]
+            .spacing(20)
+            .align_x(iced::Alignment::Center);
 
             container(content)
                 .center_x(iced::Length::Fill)
