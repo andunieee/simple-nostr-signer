@@ -7,14 +7,14 @@ struct State {
     input: String,
 }
 
-impl<S> iced::application::Title<S> for State {
-    fn title(&self, _state: &S) -> String {
-        return "Simple Nostr Signer".to_string();
-    }
+pub fn main() -> iced::Result {
+    iced::application(State::default, update, view)
+        .title(title)
+        .run()
 }
 
-pub fn main() -> iced::Result {
-    iced::run(State::default(), update, view)
+fn title(_state: &State) -> String {
+    String::from("Simple Nostr Signer")
 }
 
 #[derive(Debug, Clone)]
