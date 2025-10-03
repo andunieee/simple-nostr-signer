@@ -1,4 +1,5 @@
-use crate::util::set_local_data;
+use crate::nostr::get_metadata;
+use crate::util::{clear_local_data, set_local_data};
 use crate::*;
 
 #[derive(Debug, Clone)]
@@ -6,6 +7,8 @@ pub enum Message {
     KeyChanged(String),
     PasswordChanged(String),
     Submit,
+    MetadataLoaded(ritual::Metadata),
+
     PrimaryPasted(Option<String>),
     PastePrimaryTrigger,
 
@@ -22,6 +25,8 @@ pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
                 iced::Task::none()
             }
         }
+
+        // this is invoked by the setup screen
         Message::KeyChanged(value) => match &state.screen {
             Screen::InputKey { input: _, password } => {
                 if let Ok(_) = value.parse::<ritual::SecretKey>() {
@@ -50,6 +55,8 @@ pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
             }
             _ => iced::Task::none(),
         },
+
+        // this is invoked either by the setup screen or the key decrypt screen
         Message::PasswordChanged(passw) => match &state.screen {
             Screen::InputKey { input, password: _ } => {
                 state.screen = Screen::InputKey {
@@ -70,6 +77,8 @@ pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
             }
             _ => iced::Task::none(),
         },
+
+        // this is a generic submit button invoked from many places, we should probably refactor this
         Message::Submit => match &state.screen {
             Screen::Welcome => {
                 state.screen = Screen::InputKey {
@@ -79,18 +88,15 @@ pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
                 iced::Task::none()
             }
             Screen::InputKey { input, password } => {
-                println!("submitted {:?} {:?}", input, password);
+                let mut task = iced::Task::none();
 
                 if let Ok(sk) = input.parse::<ritual::SecretKey>() {
-                    println!("is key");
                     let storeable_key = match password.as_deref() {
                         None | Some("") => {
                             // store unencrypted
-                            println!("no password");
                             util::SecretKey::Plain(sk)
                         }
                         Some(passwd) => {
-                            println!("has password");
                             // encrypt before storing
                             match ritual::ncryptsec1::encrypt(&sk, &passwd,12, ritual::ncryptsec1::KeySecurityByte::KnownToHaveBeenHandledInsecurely) {
                                 Ok(encrypted_key) => util::SecretKey::Encrypted(encrypted_key),
@@ -102,7 +108,6 @@ pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
                         }
                     };
 
-                    println!("saving {:?}", storeable_key);
                     match set_local_data(storeable_key) {
                         Err(err) => {
                             state.error = Some(format!("failed to save key: {}", err));
@@ -115,14 +120,41 @@ pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
                             });
                             state.screen = Screen::Main;
                             state.error = None;
+                            task = iced::Task::perform(
+                                get_metadata(sk.pubkey()),
+                                Message::MetadataLoaded,
+                            );
                         }
                     }
                 }
 
-                iced::Task::none()
+                task
             }
             _ => panic!("unexpected message {:?} at {:?}", message, state),
         },
+
+        // this is called when we have nostr metadata
+        Message::MetadataLoaded(metadata) => {
+            let mut task = iced::Task::none();
+
+            match state.user {
+                Some(ref mut profile) => {
+                    if let Some(ref picture) = metadata.picture {
+                        task = profile
+                            .image
+                            .update(lazy_image::Action::LoadImage(picture.to_owned()))
+                            .map(Message::ProfilePicture);
+                    }
+
+                    profile.metadata = Some(metadata);
+                }
+                None => {}
+            };
+
+            task
+        }
+
+        // trying to get linux primary clipboard to work is probably not worth it
         Message::PrimaryPasted(content) => match &state.screen {
             Screen::InputKey { input, password } => {
                 if let Some(content) = content {

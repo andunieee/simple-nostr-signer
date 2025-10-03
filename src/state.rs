@@ -15,19 +15,18 @@ pub struct Profile {
     pub metadata: Option<ritual::metadata::Metadata>,
 }
 
-impl Default for State {
-    fn default() -> Self {
-        let mut user = None;
+impl State {
+    pub fn new() -> (Self, iced::Task<Message>) {
+        let mut task = iced::Task::none();
 
         let screen = get_local_data()
             .map(|data| match data.secret_key {
                 util::SecretKey::Plain(sk) => {
-                    user = Some(Profile {
-                        secret_key: sk,
-                        image: lazy_image::LazyImage::new(),
-                        metadata: None,
-                    });
-                    Screen::Main
+                    task = iced::Task::future(async { Message::Submit });
+                    Screen::InputKey {
+                        input: sk.to_hex(),
+                        password: None,
+                    }
                 }
                 util::SecretKey::Encrypted(ncryptsec1) => Screen::DecryptKey {
                     password: "".to_string(),
@@ -37,10 +36,13 @@ impl Default for State {
             })
             .unwrap_or(Screen::Welcome);
 
-        Self {
-            screen,
-            error: None,
-            user,
-        }
+        (
+            Self {
+                screen,
+                error: None,
+                user: None,
+            },
+            task,
+        )
     }
 }

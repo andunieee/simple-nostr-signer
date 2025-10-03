@@ -115,17 +115,19 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
 
     let profile: Element<'x, Message> = match state.user {
         None => space().into(),
-        Some(ref profile) => match profile.metadata {
-            Some(ref metadata) => column![
-                profile.image.view().width(70).height(70),
-                text(metadata.render_name())
-            ]
-            .into(),
-            None => text(profile.secret_key.pubkey().to_npub())
-                .width(70)
-                .wrapping(text::Wrapping::Glyph)
+        Some(ref profile) => {
+            match profile.metadata {
+                Some(ref metadata) => column![
+                    profile.image.view().width(iced::Length::Fill).height(70),
+                    text(metadata.render_name())
+                ]
                 .into(),
-        },
+                None => text(profile.secret_key.pubkey().to_npub())
+                    .width(iced::Length::Fill)
+                    .wrapping(text::Wrapping::Glyph)
+                    .into(),
+            };
+        }
     };
 
     let footer = row![
@@ -143,13 +145,17 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
     .align_y(iced::Alignment::Center);
 
     let r: Element<'x, Message> = container(
-        column![main, footer]
-            .spacing(20)
-            .align_x(iced::Alignment::Center),
+        column![
+            container(main).height(iced::Length::FillPortion(8)),
+            footer.height(iced::Length::FillPortion(2))
+        ]
+        .spacing(20)
+        .align_x(iced::Alignment::Center),
     )
     .align_x(iced::Alignment::Center)
     .align_y(iced::Alignment::Center)
     .padding(20)
+    .height(iced::Length::Fill)
     .into();
 
     r.explain(color!(0, 104, 49))

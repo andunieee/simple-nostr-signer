@@ -40,8 +40,8 @@ async fn load_image(url: String) -> image::Handle {
     match reqwest::get(url).await {
         Ok(res) => match res.bytes().await {
             Ok(b) => image::Handle::from_bytes(b.to_vec()),
-            _ => image::Handle::from_rgba(1, 1, vec![1]),
+            _ => image::Handle::from_rgba(1, 1, vec![135]),
         },
-        _ => image::Handle::from_rgba(1, 1, vec![1]),
+        _ => image::Handle::from_rgba(1, 1, vec![135]),
     }
 }
