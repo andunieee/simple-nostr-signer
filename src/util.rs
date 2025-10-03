@@ -37,6 +37,11 @@ pub fn set_local_data(sk: SecretKey) -> Result<(), anyhow::Error> {
     Ok(())
 }
 
+pub fn clear_local_data() -> Result<(), anyhow::Error> {
+    let path = get_local_data_path();
+    Ok(std::fs::remove_file(path)?)
+}
+
 fn get_local_data_path() -> std::path::PathBuf {
     dirs::config_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))

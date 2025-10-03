@@ -4,6 +4,8 @@ use crate::*;
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    Logout,
+
     KeyChanged(String),
     PasswordChanged(String),
     Submit,
@@ -17,6 +19,21 @@ pub enum Message {
 
 pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
     match message {
+        Message::Logout => {
+            match clear_local_data() {
+                Ok(_) => {
+                    state.screen = Screen::Welcome;
+                    state.user = None;
+                    state.error = None;
+                }
+                Err(err) => {
+                    state.error = Some(err.to_string());
+                }
+            }
+            iced::Task::none()
+        }
+
+        // passes data down to the profile_picture lazy_image::LazyImage component
         Message::ProfilePicture(action) => {
             if let Some(ref mut user) = state.user {
                 let task = user.image.update(action);

@@ -116,7 +116,7 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
     let profile: Element<'x, Message> = match state.user {
         None => space().into(),
         Some(ref profile) => {
-            match profile.metadata {
+            let name_and_or_image: Element<'x, Message> = match profile.metadata {
                 Some(ref metadata) => column![
                     profile.image.view().width(iced::Length::Fill).height(70),
                     text(metadata.render_name())
@@ -127,6 +127,15 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
                     .wrapping(text::Wrapping::Glyph)
                     .into(),
             };
+
+            column![
+                name_and_or_image,
+                button("Logout")
+                    .width(iced::Length::Fill)
+                    .on_press(Message::Logout)
+            ]
+            .width(70)
+            .into()
         }
     };
 
