@@ -2,6 +2,7 @@ pub use crate::state::*;
 pub use crate::update::*;
 pub use crate::view::*;
 
+mod lazy_image;
 mod state;
 mod update;
 mod util;

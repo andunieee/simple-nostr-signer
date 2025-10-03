@@ -8,10 +8,20 @@ pub enum Message {
     Submit,
     PrimaryPasted(Option<String>),
     PastePrimaryTrigger,
+
+    ProfilePicture(lazy_image::Action),
 }
 
 pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
     match message {
+        Message::ProfilePicture(action) => {
+            if let Some(ref mut user) = state.user {
+                let task = user.image.update(action);
+                task.map(Message::ProfilePicture)
+            } else {
+                iced::Task::none()
+            }
+        }
         Message::KeyChanged(value) => match &state.screen {
             Screen::InputKey { input: _, password } => {
                 if let Ok(_) = value.parse::<ritual::SecretKey>() {
@@ -70,6 +80,7 @@ pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
             }
             Screen::InputKey { input, password } => {
                 println!("submitted {:?} {:?}", input, password);
+
                 if let Ok(sk) = input.parse::<ritual::SecretKey>() {
                     println!("is key");
                     let storeable_key = match password.as_deref() {
@@ -97,11 +108,17 @@ pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
                             state.error = Some(format!("failed to save key: {}", err));
                         }
                         Ok(_) => {
-                            state.screen = Screen::Main(sk);
+                            state.user = Some(Profile {
+                                secret_key: sk,
+                                image: lazy_image::LazyImage::new(),
+                                metadata: None,
+                            });
+                            state.screen = Screen::Main;
                             state.error = None;
                         }
                     }
                 }
+
                 iced::Task::none()
             }
             _ => panic!("unexpected message {:?} at {:?}", message, state),

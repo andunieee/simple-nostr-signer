@@ -1,6 +1,7 @@
 use crate::*;
-use iced::widget::{
-    MouseArea, button, column, container, rich_text, row, space, span, text, text_input,
+use iced::{
+    Element, color,
+    widget::{MouseArea, button, column, container, rich_text, row, space, span, text, text_input},
 };
 
 #[derive(Debug, Default)]
@@ -15,7 +16,7 @@ pub enum Screen {
         input: String,
         password: Option<String>,
     },
-    Main(ritual::SecretKey),
+    Main,
 }
 
 pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
@@ -87,13 +88,12 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
                 .align_y(iced::Alignment::Center),
             ]
             .spacing(20)
-            .align_x(iced::Alignment::Center)
-.into()
+            .align_x(iced::Alignment::Center).into()
         }
-        Screen::Main(sk) => {
-            let npub = sk.pubkey().to_npub();
+        Screen::Main => {
+            let npub = state.user.as_ref().unwrap().secret_key.pubkey().to_npub();
 
-            let display_text = text(format!("Hello, {}!", npub));
+            let display_text = text(format!("hello, {}!", npub));
             let other_text = text("welcome to the second screen");
 
             let left_column = column![display_text, other_text]
@@ -109,19 +109,48 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
 
             row![left_column, right_column]
                 .spacing(20)
-                .align_y(iced::Alignment::Start)
-.into()
+                .align_y(iced::Alignment::Start).into()
         }
     };
 
-    let mut wrapper = column![main];
-    if let Some(err) = &state.error {
-        wrapper = wrapper.push(text(err).align_x(iced::Alignment::Center));
-    }
+    let profile: Element<'x, Message> = match state.user {
+        None => space().into(),
+        Some(ref profile) => match profile.metadata {
+            Some(ref metadata) => column![
+                profile.image.view().width(70).height(70),
+                text(metadata.render_name())
+            ]
+            .into(),
+            None => text(profile.secret_key.pubkey().to_npub())
+                .width(70)
+                .wrapping(text::Wrapping::Glyph)
+                .into(),
+        },
+    };
 
-    container(wrapper)
-        .align_x(iced::Alignment::Center)
-        .align_y(iced::Alignment::Center)
-        .padding(20)
-        .into()
+    let footer = row![
+        text(
+            state
+                .error
+                .as_deref()
+                .map(|s| s.to_owned())
+                .unwrap_or("".to_string())
+        ),
+        space().width(iced::Length::Fill),
+        profile,
+    ]
+    .spacing(10)
+    .align_y(iced::Alignment::Center);
+
+    let r: Element<'x, Message> = container(
+        column![main, footer]
+            .spacing(20)
+            .align_x(iced::Alignment::Center),
+    )
+    .align_x(iced::Alignment::Center)
+    .align_y(iced::Alignment::Center)
+    .padding(20)
+    .into();
+
+    r.explain(color!(0, 104, 49))
 }
