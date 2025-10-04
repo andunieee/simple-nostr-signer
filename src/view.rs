@@ -1,6 +1,6 @@
 use crate::*;
 use iced::{
-    Element, color,
+    Element,
     widget::{MouseArea, button, column, container, rich_text, row, space, span, text, text_input},
 };
 
@@ -153,7 +153,7 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
     .spacing(10)
     .align_y(iced::Alignment::Center);
 
-    let r: Element<'x, Message> = container(
+    container(
         column![
             container(main).height(iced::Length::FillPortion(8)),
             footer.height(iced::Length::FillPortion(2))
@@ -165,7 +165,5 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
     .align_y(iced::Alignment::Center)
     .padding(20)
     .height(iced::Length::Fill)
-    .into();
-
-    r.explain(color!(0, 104, 49))
+    .into()
 }
