@@ -1,6 +1,6 @@
 use crate::*;
 use iced::{
-    Element,
+    Element, color,
     widget::{MouseArea, button, column, container, rich_text, row, space, span, text, text_input},
 };
 
@@ -29,7 +29,9 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
                 ),
                 text("In the next screen you'll be asked to paste your secret key."),
                 button("Start").on_press(Message::Submit)
-            ].into()
+            ]
+              .spacing(20)
+              .into()
         }
         Screen::DecryptKey {
             password,
@@ -71,70 +73,71 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
                     .align_y(iced::Alignment::Center)
                     .padding(20),
                 if let Some(passw) = password {
-                    row![
-                        container(text(
-                            "Optionally, type a password to store your key encrypted on disk:"
-                        ))
-                        .width(180),
+                    column![
+                        text("Optionally, type a password to store your key encrypted on disk:"),
                         text_input("supersecretpassword", &passw)
                             .on_input(Message::PasswordChanged)
                             .on_submit(Message::Submit),
                     ]
                 } else {
-                    row![space()]
+                    column![space()]
                 }
                 .spacing(10)
-                .padding(60)
-                .align_y(iced::Alignment::Center),
+                .padding(30)
+                .align_x(iced::Alignment::Center),
             ]
             .spacing(20)
             .align_x(iced::Alignment::Center).into()
         }
         Screen::Main => {
-            let npub = state.user.as_ref().unwrap().secret_key.pubkey().to_npub();
+            let mut log = column![].spacing(2).height(iced::Length::Fill).clip(true).width(iced::Length::Fill);
+            for entry in &state.logs {
+                log = log.push(text(entry));
+            }
 
-            let display_text = text(format!("hello, {}!", npub));
-            let other_text = text("welcome to the second screen");
+            let logbox = container(log)
+                .style(|_| iced::widget::container::Style {
+                    border: iced::Border {
+                        color: color!(207, 166, 96),
+                        width: 2.0,
+                        radius: iced::border::Radius::new(5)
+                    },
+                    background: Some(iced::Background::Color(color!(210, 180, 140))),
+                    ..Default::default()
+                });
 
-            let left_column = column![display_text, other_text]
-                .spacing(10)
-                .align_x(iced::Alignment::Start);
-
-            let avatar = container(text("avatar")).center_x(100).center_y(100);
-            let name_text = text(npub);
-
-            let right_column = column![avatar, name_text]
-                .spacing(10)
-                .align_x(iced::Alignment::Start);
-
-            row![left_column, right_column]
-                .spacing(20)
-                .align_y(iced::Alignment::Start).into()
+            column![
+                text("Copy this code and paste it into others apps in order to use them:"),
+                text_input("", "bunker://"),
+                logbox,
+            ].spacing(10).into()
         }
     };
 
     let profile: Element<'x, Message> = match state.user {
         None => space().into(),
-        Some(ref profile) => {
-            let name_and_or_image: Element<'x, Message> = match profile.metadata {
-                Some(ref metadata) => column![
-                    profile.image.view().width(iced::Length::Fill).height(70),
-                    text(metadata.render_name())
-                ]
-                .into(),
-                None => text(profile.secret_key.pubkey().to_npub())
+        Some(ref current) => {
+            let name_and_or_image: Element<'x, Message> = column![
+                current
+                    .avatar
+                    .view()
+                    .width(iced::Length::Fill)
+                    .content_fit(iced::ContentFit::Cover),
+                text(current.profile.render_name())
+                    .size(12)
                     .width(iced::Length::Fill)
                     .wrapping(text::Wrapping::Glyph)
-                    .into(),
-            };
+            ]
+            .into();
 
             column![
                 name_and_or_image,
-                button("Logout")
+                button(text("Logout").size(13.5))
                     .width(iced::Length::Fill)
+                    .height(30)
                     .on_press(Message::Logout)
             ]
-            .width(70)
+            .width(65)
             .into()
         }
     };
@@ -146,7 +149,8 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
                 .as_deref()
                 .map(|s| s.to_owned())
                 .unwrap_or("".to_string())
-        ),
+        )
+        .color(color!(129, 57, 32)),
         space().width(iced::Length::Fill),
         profile,
     ]
@@ -155,8 +159,8 @@ pub fn view<'x>(state: &'x State) -> iced::Element<'x, Message> {
 
     container(
         column![
-            container(main).height(iced::Length::FillPortion(8)),
-            footer.height(iced::Length::FillPortion(2))
+            container(main).height(iced::Length::Fill),
+            footer.height(120)
         ]
         .spacing(20)
         .align_x(iced::Alignment::Center),

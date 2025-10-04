@@ -5,14 +5,15 @@ use crate::*;
 pub struct State {
     pub error: Option<String>,
     pub screen: Screen,
-    pub user: Option<Profile>,
+    pub user: Option<Current>,
+    pub logs: Vec<String>,
 }
 
 #[derive(Debug)]
-pub struct Profile {
+pub struct Current {
     pub secret_key: ritual::SecretKey,
-    pub image: lazy_image::LazyImage,
-    pub metadata: Option<ritual::metadata::Metadata>,
+    pub avatar: lazy_image::LazyImage,
+    pub profile: ritual::profile::Profile,
 }
 
 impl State {
@@ -41,6 +42,7 @@ impl State {
                 screen,
                 error: None,
                 user: None,
+                logs: Vec::with_capacity(30),
             },
             task,
         )

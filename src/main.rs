@@ -10,7 +10,10 @@ mod util;
 mod view;
 
 pub fn main() -> iced::Result {
-    iced::application(Boot, update, view).title(title).run()
+    iced::application(Boot, update, view)
+        .title(title)
+        .window_size(iced::Size::new(370.0, 490.0))
+        .run()
 }
 
 struct Boot;

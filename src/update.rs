@@ -1,4 +1,4 @@
-use crate::nostr::get_metadata;
+use crate::nostr::POOL;
 use crate::util::{clear_local_data, set_local_data};
 use crate::*;
 
@@ -9,7 +9,7 @@ pub enum Message {
     KeyChanged(String),
     PasswordChanged(String),
     Submit,
-    MetadataLoaded(ritual::Metadata),
+    MetadataLoaded(ritual::Profile),
 
     PrimaryPasted(Option<String>),
     PastePrimaryTrigger,
@@ -36,7 +36,7 @@ pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
         // passes data down to the profile_picture lazy_image::LazyImage component
         Message::ProfilePicture(action) => {
             if let Some(ref mut user) = state.user {
-                let task = user.image.update(action);
+                let task = user.avatar.update(action);
                 task.map(Message::ProfilePicture)
             } else {
                 iced::Task::none()
@@ -130,17 +130,18 @@ pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
                             state.error = Some(format!("failed to save key: {}", err));
                         }
                         Ok(_) => {
-                            state.user = Some(Profile {
-                                secret_key: sk,
-                                image: lazy_image::LazyImage::new(),
-                                metadata: None,
-                            });
                             state.screen = Screen::Main;
                             state.error = None;
+
                             task = iced::Task::perform(
-                                get_metadata(sk.pubkey()),
+                                ritual::Profile::from_metadata_fetch(&POOL, sk.pubkey()),
                                 Message::MetadataLoaded,
                             );
+                            state.user = Some(Current {
+                                secret_key: sk,
+                                avatar: lazy_image::LazyImage::new(),
+                                profile: ritual::Profile::blank_from_pubkey(sk.pubkey()),
+                            });
                         }
                     }
                 }
@@ -151,19 +152,19 @@ pub fn update(state: &mut State, message: Message) -> iced::Task<Message> {
         },
 
         // this is called when we have nostr metadata
-        Message::MetadataLoaded(metadata) => {
+        Message::MetadataLoaded(profile) => {
             let mut task = iced::Task::none();
 
             match state.user {
-                Some(ref mut profile) => {
-                    if let Some(ref picture) = metadata.picture {
-                        task = profile
-                            .image
+                Some(ref mut current) => {
+                    if let Some(ref picture) = profile.metadata.picture {
+                        task = current
+                            .avatar
                             .update(lazy_image::Action::LoadImage(picture.to_owned()))
                             .map(Message::ProfilePicture);
                     }
 
-                    profile.metadata = Some(metadata);
+                    current.profile = profile;
                 }
                 None => {}
             };
